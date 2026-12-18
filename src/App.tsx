@@ -65,6 +65,7 @@ export default function App() {
   const [tick, setTick] = useState<Tick | null>(null);
   const [feedState, setFeedState] = useState("CONNECTING");
   const [feedMode, setFeedMode] = useState("simulated");
+  const [quotes, setQuotes] = useState<Record<string, { price: number; change: number }>>({});
   const [sheetOpen, setSheetOpen] = useState(false);
   const [priceFlash, setPriceFlash] = useState<"up" | "down" | "">("");
   const lastPrice = useRef<number | null>(null);
@@ -74,6 +75,14 @@ export default function App() {
   const change = tick && candles.length ? ((tick.price - candles[0].open) / candles[0].open) * 100 : 0;
 
   useEffect(() => { fetch("/api/status").then(r => r.json()).then(s => setFeedMode(s.mode === "api" ? "api" : "simulated")).catch(() => setFeedMode("simulated")); }, []);
+  useEffect(() => {
+    const stops = allPairs.map(item => priceFeed.subscribe(item.id, next => setQuotes(previous => {
+      const old = previous[item.id];
+      const base = old?.base ?? next.price;
+      return { ...previous, [item.id]: { price: next.price, change: base ? ((next.price - base) / base) * 100 : 0, base } as { price: number; change: number; base: number } };
+    })));
+    return () => stops.forEach(stop => stop());
+  }, [tab]);
   useEffect(() => { localStorage.setItem("tx-favs", JSON.stringify(favourites)); }, [favourites]);
   useEffect(() => { localStorage.setItem("tx-payouts", JSON.stringify(payouts)); }, [payouts]);
 
@@ -144,12 +153,13 @@ export default function App() {
         <label className="search-box"><span>⌕</span><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search pairs..." /></label>
         <div className="pair-columns"><span>PAIR / PRICE</span><span>CHANGE</span><span>PAYOUT</span></div>
         <div className="pair-list">{activePairs.map(item => {
-          const sample = item.id === pair.id ? pairPrice : undefined;
+          const quote = quotes[item.id];
+          const sample = item.id === pair.id ? pairPrice : quote?.price;
           const selected = item.id === pair.id;
           return <div key={item.id} className={selected ? "pair-row chosen" : "pair-row"}>
             <button className={favourites.includes(item.id) ? "star favourite" : "star"} onClick={() => toggleFavourite(item.id)} aria-label="Toggle favourite">★</button>
             <button className="pair-select" onClick={() => choosePair(item)}><strong>{item.label}</strong><small>{item.otc ? "OTC: broker-made price" : "Live market"}</small>{sample ? <em>{fmt(sample, item.digits)}</em> : null}</button>
-            <span className="change-cell">—</span>
+            <span className={quote && quote.change >= 0 ? "change-cell positive" : "change-cell negative"}>{quote ? `${quote.change >= 0 ? "+" : ""}${quote.change.toFixed(2)}%` : "—"}</span>
             <input className="payout-input" inputMode="decimal" placeholder="—" aria-label={item.label + " payout"} value={payouts[item.id] ?? ""} onChange={e => setPayouts(old => ({ ...old, [item.id]: e.target.value }))} />
           </div>;
         })}{activePairs.length === 0 && <div className="empty-state">No pairs found</div>}</div>
