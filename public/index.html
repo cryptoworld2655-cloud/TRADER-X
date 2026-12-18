@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>TRADER X — Live Data</title>
+  <script src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#070b18;color:#e8eefc;font:14px system-ui, sans-serif}
+    header{display:flex;justify-content:space-between;align-items:center;padding:18px 20px;border-bottom:1px solid #1c2942}
+    .brand{font-size:20px;font-weight:800;letter-spacing:2px}.muted{color:#91a2c2}
+    main{max-width:1100px;margin:24px auto;padding:0 16px}.panel{background:#0d1528;border:1px solid #1b2a47;border-radius:14px;padding:16px}
+    .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.price{font-size:28px;font-weight:750;margin:12px 0}
+    #chart{height:430px;margin-top:12px}.pill{padding:6px 10px;border-radius:20px;background:#17243d;color:#9eb7e8}
+    .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#f0b44d;margin-right:6px}
+    @media(max-width:600px){#chart{height:340px}header{padding:14px}.brand{font-size:17px}}
+  </style>
+</head>
+<body>
+<header><div class="brand">TRADER X</div><div class="pill"><span class="dot"></span><span id="status">Connecting…</span></div></header>
+<main>
+  <section class="panel">
+    <div class="row"><strong>EUR/USD · Demo Preview</strong><span class="pill">1 minute</span><span class="pill" id="mode">SIMULATED DATA</span></div>
+    <div class="price" id="price">—</div>
+    <div class="muted">Open <span id="open">—</span> · High <span id="high">—</span> · Low <span id="low">—</span> · Close <span id="close">—</span></div>
+    <div id="chart"></div>
+  </section>
+  <p class="muted">This first preview uses simulated prices to test the chart and server connection. It is not a live Quotex feed. Broker-feed integration is a separate next step.</p>
+</main>
+<script>
+const el=id=>document.getElementById(id);
+const chart=LightweightCharts.createChart(el("chart"),{layout:{background:{color:"#0d1528"},textColor:"#9eb0d0"},grid:{vertLines:{color:"#17243a"},horzLines:{color:"#17243a"}},rightPriceScale:{borderColor:"#263653"},timeScale:{borderColor:"#263653",timeVisible:true,secondsVisible:false}});
+const series=chart.addCandlestickSeries({upColor:"#16c784",downColor:"#ea5967",borderUpColor:"#16c784",borderDownColor:"#ea5967",wickUpColor:"#16c784",wickDownColor:"#ea5967"});
+new ResizeObserver(entries=>chart.applyOptions({width:entries[0].contentRect.width})).observe(el("chart"));
+const protocol=location.protocol==="https:"?"wss":"ws";
+const socket=new WebSocket(protocol+"://"+location.host);
+socket.onopen=()=>el("status").textContent="Connected";
+socket.onclose=()=>el("status").textContent="Disconnected";
+socket.onerror=()=>el("status").textContent="Connection error";
+socket.onmessage=event=>{
+  const msg=JSON.parse(event.data);
+  if(msg.type==="history"){series.setData(msg.candles);chart.timeScale().fitContent();return;}
+  if(msg.type==="tick"){
+    series.update(msg.candle);
+    el("price").textContent=msg.price.toFixed(5);
+    el("open").textContent=msg.candle.open.toFixed(5);
+    el("high").textContent=msg.candle.high.toFixed(5);
+    el("low").textContent=msg.candle.low.toFixed(5);
+    el("close").textContent=msg.candle.close.toFixed(5);
+  }
+};
+</script>
+</body>
+</html>
