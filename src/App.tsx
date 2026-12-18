@@ -21,7 +21,7 @@ const readStore = (key: string, fallback: string[]) => {
   try { const value = localStorage.getItem(key); return value ? JSON.parse(value) as string[] : fallback; } catch { return fallback; }
 };
 
-function ChartView({ candles, pair, interval }: { candles: Candle[]; pair: MarketPair; interval: Interval }) {
+function ChartView({ candles, pair, interval, mode }: { candles: Candle[]; pair: MarketPair; interval: Interval; mode: string }) {
   const host = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const seriesRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
@@ -51,7 +51,7 @@ function ChartView({ candles, pair, interval }: { candles: Candle[]; pair: Marke
     seriesRef.current.setData(data);
     chartRef.current?.timeScale().fitContent();
   }, [candles]);
-  return <div className="chart-wrap"><div ref={host} className="chart-host" /><div className="chart-watermark">TRADER <b>X</b></div><div className="sim-stamp"><span /> SIMULATED DATA</div></div>;
+  return <div className="chart-wrap"><div ref={host} className="chart-host" /><div className="chart-watermark">TRADER <b>X</b></div><div className="sim-stamp"><span /> {mode === "api" ? "PROVIDER DATA" : "SIMULATED DATA"}</div></div>;
 }
 
 export default function App() {
@@ -64,6 +64,7 @@ export default function App() {
   const [candles, setCandles] = useState<Candle[]>([]);
   const [tick, setTick] = useState<Tick | null>(null);
   const [feedState, setFeedState] = useState("CONNECTING");
+  const [feedMode, setFeedMode] = useState("simulated");
   const [sheetOpen, setSheetOpen] = useState(false);
   const [priceFlash, setPriceFlash] = useState<"up" | "down" | "">("");
   const lastPrice = useRef<number | null>(null);
@@ -72,6 +73,7 @@ export default function App() {
   const priceDigits = pair.digits;
   const change = tick && candles.length ? ((tick.price - candles[0].open) / candles[0].open) * 100 : 0;
 
+  useEffect(() => { fetch("/api/status").then(r => r.json()).then(s => setFeedMode(s.mode === "api" ? "api" : "simulated")).catch(() => setFeedMode("simulated")); }, []);
   useEffect(() => { localStorage.setItem("tx-favs", JSON.stringify(favourites)); }, [favourites]);
   useEffect(() => { localStorage.setItem("tx-payouts", JSON.stringify(payouts)); }, [payouts]);
 
@@ -79,6 +81,7 @@ export default function App() {
     if (lastPrice.current !== null) setPriceFlash(next.price >= lastPrice.current ? "up" : "down");
     lastPrice.current = next.price;
     setTick(next);
+    setFeedMode(next.mode === "api" ? "api" : "simulated");
     setFeedState("CONNECTED");
     const seconds = intervalSeconds[interval];
     const bucket = Math.floor(next.time / seconds) * seconds;
@@ -128,9 +131,9 @@ export default function App() {
         <div className="chart-heading"><div><div className="eyebrow">MARKET OVERVIEW</div><h1>{pair.label}</h1><p>{pair.otc ? "OTC: broker-made price" : "Currency market"} · {interval} interval</p></div>
           <div className="headline-price"><strong className={priceFlash}>{pairPrice ? fmt(pairPrice, priceDigits) : "—"}</strong><span className={change >= 0 ? "positive" : "negative"}>{change >= 0 ? "+" : ""}{change.toFixed(3)}%</span></div>
         </div>
-        <div className="chart-toolbar"><div className="tf-group">{intervals.map(value => <button key={value} className={interval === value ? "tf active" : "tf"} onClick={() => setInterval(value)}>{value}</button>)}</div><div className="chart-meta"><span className="source-dot" /> SIMULATED DATA</div></div>
+        <div className="chart-toolbar"><div className="tf-group">{intervals.map(value => <button key={value} className={interval === value ? "tf active" : "tf"} onClick={() => setInterval(value)}>{value}</button>)}</div><div className="chart-meta"><span className="source-dot" /> {feedMode === "api" ? "PROVIDER DATA" : "SIMULATED DATA"}</div></div>
         <div className="ohlc-row"><span>O <b>{currentCandle ? fmt(currentCandle.open, priceDigits) : "—"}</b></span><span>H <b>{currentCandle ? fmt(currentCandle.high, priceDigits) : "—"}</b></span><span>L <b>{currentCandle ? fmt(currentCandle.low, priceDigits) : "—"}</b></span><span>C <b>{currentCandle ? fmt(currentCandle.close, priceDigits) : "—"}</b></span></div>
-        <ChartView candles={candles} pair={pair} interval={interval} />
+        <ChartView candles={candles} pair={pair} interval={interval} mode={feedMode} />
         <div className="chart-bottom"><span>Crosshair enabled</span><span>Price scale · right</span><span>Time axis · bottom</span></div>
       </section>
 
