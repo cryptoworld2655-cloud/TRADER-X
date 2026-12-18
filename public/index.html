@@ -1,54 +1,89 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>TRADER X — Live Data</title>
-  <script src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
-  <style>
-    *{box-sizing:border-box}body{margin:0;background:#070b18;color:#e8eefc;font:14px system-ui, sans-serif}
-    header{display:flex;justify-content:space-between;align-items:center;padding:18px 20px;border-bottom:1px solid #1c2942}
-    .brand{font-size:20px;font-weight:800;letter-spacing:2px}.muted{color:#91a2c2}
-    main{max-width:1100px;margin:24px auto;padding:0 16px}.panel{background:#0d1528;border:1px solid #1b2a47;border-radius:14px;padding:16px}
-    .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.price{font-size:28px;font-weight:750;margin:12px 0}
-    #chart{height:430px;margin-top:12px}.pill{padding:6px 10px;border-radius:20px;background:#17243d;color:#9eb7e8}
-    .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#f0b44d;margin-right:6px}
-    @media(max-width:600px){#chart{height:340px}header{padding:14px}.brand{font-size:17px}}
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#070b18">
+<title>TRADER X — Trading Terminal</title>
+<script src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+:root{--bg:#070b18;--panel:#0d1528;--panel2:#101d35;--line:#1b2b49;--muted:#8395b8;--text:#edf3ff;--blue:#39a7ff;--cyan:#42e4ff;--green:#16c784;--red:#f05c78;--gold:#eebc65}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 55% -20%,#132c52 0,transparent 48%),var(--bg);color:var(--text);font:14px Inter,system-ui,Arial,sans-serif}
+.topbar{height:70px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;border-bottom:1px solid var(--line);background:#080e1ddd;position:sticky;top:0;z-index:5;backdrop-filter:blur(14px)}
+.brand{display:flex;align-items:center;gap:11px;font-weight:900;letter-spacing:2.5px;font-size:20px}.brandmark{width:34px;height:34px;border-radius:11px;background:linear-gradient(145deg,#36b8ff,#3458ff);display:grid;place-items:center;box-shadow:0 0 24px #248dff55;font-size:18px}
+.brand small{display:block;font-size:9px;letter-spacing:3px;color:#7d9bc8;margin-top:2px}.topright{display:flex;align-items:center;gap:12px}.status{display:flex;align-items:center;gap:8px;border:1px solid #24405b;background:#0c1c30;padding:9px 12px;border-radius:30px;color:#b7c9e8;font-size:12px}.dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green)}.mode{color:var(--gold);border:1px solid #6a522b;background:#2a2114;padding:8px 11px;border-radius:30px;font-size:11px;font-weight:800;letter-spacing:1px}
+.layout{max-width:1500px;margin:auto;padding:22px;display:grid;grid-template-columns:250px minmax(0,1fr);gap:18px}.panel{background:linear-gradient(145deg,#101b30,#0b1324);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 35px #0002}.sidebar{padding:16px;height:max-content}.section-label{font-size:10px;letter-spacing:1.8px;color:#7188ad;font-weight:800;margin:5px 0 12px}.tabrow{display:flex;gap:7px;margin-bottom:13px}.tab{flex:1;border:1px solid var(--line);background:#0a1426;color:#93a9cb;border-radius:9px;padding:9px 5px;font-size:11px;font-weight:800;cursor:pointer}.tab.active{background:#12335a;border-color:#287bc0;color:#cceaff;box-shadow:inset 0 0 15px #168bff20}.search{width:100%;background:#080f1e;border:1px solid #203453;color:white;border-radius:9px;padding:11px 12px;outline:none;margin-bottom:12px}.pair{display:flex;justify-content:space-between;align-items:center;padding:11px 9px;border-radius:10px;margin:4px 0;border:1px solid transparent;background:#0b1527}.pair.active{border-color:#287bc0;background:linear-gradient(90deg,#123052,#10203a)}.pairname{font-weight:750;font-size:12px}.pairmeta{font-size:10px;color:var(--muted);margin-top:4px}.tag{font-size:9px;color:#9bb0d0;background:#1a2942;padding:4px 6px;border-radius:5px}.tag.pending{color:#e8bd70;background:#352a18}.pairlist{display:block}.pairlist.hidden{display:none}.note{font-size:10px;line-height:1.6;color:#7186a8;margin:14px 2px 2px}
+.content{min-width:0;display:grid;gap:16px}.welcome{display:flex;justify-content:space-between;align-items:center;gap:12px}.eyebrow{color:var(--cyan);font-size:10px;letter-spacing:2px;font-weight:800}.welcome h1{font-size:22px;margin:6px 0 3px;letter-spacing:.3px}.welcome p{margin:0;color:var(--muted);font-size:12px}.chip{border:1px solid #24415f;background:#0c1d32;padding:9px 12px;border-radius:9px;color:#a9c8e8;font-size:11px;white-space:nowrap}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.stat{padding:15px 16px}.statlabel{font-size:10px;color:#8195b7;letter-spacing:1px}.statvalue{font-size:20px;font-weight:800;margin-top:9px;font-variant-numeric:tabular-nums}.statfoot{font-size:10px;color:#6f86a9;margin-top:5px}
+.chartpanel{padding:17px}.charthead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}.instrument{font-size:17px;font-weight:850}.subinstrument{font-size:11px;color:var(--muted);margin-top:5px}.price{font-size:26px;font-weight:850;color:#eaf4ff;font-variant-numeric:tabular-nums;text-align:right}.pricehint{font-size:10px;color:var(--gold);text-align:right;margin-top:4px}.ohlc{display:flex;gap:15px;flex-wrap:wrap;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:12px 0;margin-top:15px;color:#8fa3c4;font-size:11px}.ohlc b{color:#e0eaff;margin-left:4px;font-variant-numeric:tabular-nums}.charttools{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:13px 0 5px}.timeframes{display:flex;gap:5px}.tf{background:#111f35;border:1px solid #213653;color:#8da6cb;border-radius:7px;padding:7px 10px;font-size:10px}.tf.selected{background:#173b62;color:#d7efff;border-color:#2b85cb}.chartarea{height:390px;width:100%}.feednotice{display:flex;align-items:center;gap:9px;padding:11px 12px;border:1px solid #55452a;background:#211d16;border-radius:10px;color:#d9bd84;font-size:11px;line-height:1.5;margin-top:12px}.feednotice strong{color:#f2d69b}
+.bottomgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.mini{padding:16px}.mini h3{margin:0 0 12px;font-size:12px;letter-spacing:.6px}.feedrow{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid #1b2b45;font-size:11px}.feedrow span:last-child{color:var(--gold);font-size:10px}.footer{text-align:center;color:#617696;font-size:10px;padding:2px 0 12px}
+@media(max-width:900px){.layout{grid-template-columns:1fr;padding:14px}.sidebar{order:2}.content{order:1}.pairlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.stats{grid-template-columns:repeat(2,1fr)}.chartarea{height:340px}}
+@media(max-width:520px){.topbar{height:60px;padding:0 13px}.brand{font-size:17px}.mode{display:none}.layout{padding:11px;gap:12px}.welcome h1{font-size:18px}.chip{font-size:9px;padding:8px}.stats{gap:8px}.stat{padding:12px}.statvalue{font-size:17px}.chartpanel{padding:12px}.price{font-size:22px}.ohlc{gap:9px;font-size:10px}.chartarea{height:290px}.bottomgrid{grid-template-columns:1fr}.pairlist{grid-template-columns:1fr 1fr}}
+</style>
 </head>
 <body>
-<header><div class="brand">TRADER X</div><div class="pill"><span class="dot"></span><span id="status">Connecting…</span></div></header>
-<main>
-  <section class="panel">
-    <div class="row"><strong>EUR/USD · Demo Preview</strong><span class="pill">1 minute</span><span class="pill" id="mode">SIMULATED DATA</span></div>
-    <div class="price" id="price">—</div>
-    <div class="muted">Open <span id="open">—</span> · High <span id="high">—</span> · Low <span id="low">—</span> · Close <span id="close">—</span></div>
-    <div id="chart"></div>
+<header class="topbar">
+ <div class="brand"><div class="brandmark">X</div><div>TRADER X<small>MARKET INTELLIGENCE</small></div></div>
+ <div class="topright"><div class="status"><i class="dot" id="dot"></i><span id="status">CONNECTING</span></div><div class="mode">DEMO PREVIEW</div></div>
+</header>
+<div class="layout">
+ <aside class="panel sidebar">
+  <div class="section-label">MARKET WATCH</div>
+  <div class="tabrow"><button class="tab active" id="normalTab">NORMAL</button><button class="tab" id="otcTab">OTC</button></div>
+  <input class="search" id="search" placeholder="Search pair..." autocomplete="off">
+  <div class="pairlist" id="normalList">
+   <div class="pair active"><div><div class="pairname">EUR / USD</div><div class="pairmeta">Demo chart connected</div></div><span class="tag">ACTIVE</span></div>
+   <div class="pair"><div><div class="pairname">AUD / USD</div><div class="pairmeta">Feed not connected</div></div><span class="tag pending">PENDING</span></div>
+   <div class="pair"><div><div class="pairname">GBP / USD</div><div class="pairmeta">Feed not connected</div></div><span class="tag pending">PENDING</span></div>
+   <div class="pair"><div><div class="pairname">USD / JPY</div><div class="pairmeta">Feed not connected</div></div><span class="tag pending">PENDING</span></div>
+   <div class="pair"><div><div class="pairname">USD / CHF</div><div class="pairmeta">Feed not connected</div></div><span class="tag pending">PENDING</span></div>
+   <div class="pair"><div><div class="pairname">NZD / USD</div><div class="pairmeta">Feed not connected</div></div><span class="tag pending">PENDING</span></div>
+  </div>
+  <div class="pairlist hidden" id="otcList">
+   <div class="pair"><div><div class="pairname">AUD / CAD OTC</div><div class="pairmeta">Quotex feed required</div></div><span class="tag pending">PENDING</span></div>
+   <div class="pair"><div><div class="pairname">EUR / USD OTC</div><div class="pairmeta">Quotex feed required</div></div><span class="tag pending">PENDING</span></div>
+   <div class="pair"><div><div class="pairname">GBP / USD OTC</div><div class="pairmeta">Quotex feed required</div></div><span class="tag pending">PENDING</span></div>
+   <div class="pair"><div><div class="pairname">USD / BRL OTC</div><div class="pairmeta">Quotex feed required</div></div><span class="tag pending">PENDING</span></div>
+   <div class="pair"><div><div class="pairname">USD / PKR OTC</div><div class="pairmeta">Quotex feed required</div></div><span class="tag pending">PENDING</span></div>
+   <div class="pair"><div><div class="pairname">USD / INR OTC</div><div class="pairmeta">Quotex feed required</div></div><span class="tag pending">PENDING</span></div>
+  </div>
+  <p class="note">Pair names are a watchlist preview. Only the active demo instrument has a chart feed at this stage. OTC prices are not yet connected.</p>
+ </aside>
+ <main class="content">
+  <div class="welcome"><div><div class="eyebrow">TRADING WORKSPACE</div><h1>Market Overview</h1><p>Monitor price movement and candle structure.</p></div><div class="chip">● SYSTEM ONLINE</div></div>
+  <section class="stats">
+   <div class="panel stat"><div class="statlabel">ACTIVE INSTRUMENT</div><div class="statvalue">EUR/USD</div><div class="statfoot">Demo preview</div></div>
+   <div class="panel stat"><div class="statlabel">TIMEFRAME</div><div class="statvalue">1 MIN</div><div class="statfoot">Current server interval</div></div>
+   <div class="panel stat"><div class="statlabel">DATA SOURCE</div><div class="statvalue" style="color:var(--gold)">SIMULATED</div><div class="statfoot">Not broker data</div></div>
+   <div class="panel stat"><div class="statlabel">CONNECTION</div><div class="statvalue" id="connectionStat" style="color:var(--green)">WAITING</div><div class="statfoot">WebSocket status</div></div>
   </section>
-  <p class="muted">This first preview uses simulated prices to test the chart and server connection. It is not a live Quotex feed. Broker-feed integration is a separate next step.</p>
-</main>
+  <section class="panel chartpanel">
+   <div class="charthead"><div><div class="instrument">EUR/USD <span class="tag">DEMO</span></div><div class="subinstrument">Euro / US Dollar · Simulated price feed</div></div><div><div class="price" id="price">—</div><div class="pricehint">SIMULATED MARKET PRICE</div></div></div>
+   <div class="ohlc"><span>OPEN <b id="open">—</b></span><span>HIGH <b id="high">—</b></span><span>LOW <b id="low">—</b></span><span>CLOSE <b id="close">—</b></span></div>
+   <div class="charttools"><div class="section-label" style="margin:0">PRICE CHART</div><div class="timeframes"><button class="tf selected">1m</button><button class="tf" disabled title="Backend interval not added yet">5m</button><button class="tf" disabled title="Backend interval not added yet">15m</button><button class="tf" disabled title="Backend interval not added yet">1h</button></div></div>
+   <div id="chart" class="chartarea"></div>
+   <div class="feednotice"><span>⚠</span><span><strong>Demo feed only.</strong> Candles are simulated for interface testing. Quotex live/OTC feed has not been connected.</span></div>
+  </section>
+  <div class="bottomgrid">
+   <section class="panel mini"><h3>DATA FEED STATUS</h3><div class="feedrow"><span>Demo WebSocket</span><span id="feedStatus">Connecting…</span></div><div class="feedrow"><span>Quotex Normal Feed</span><span>Not connected</span></div><div class="feedrow"><span>Quotex OTC Feed</span><span>Not connected</span></div></section>
+   <section class="panel mini"><h3>UPCOMING DEVELOPMENT</h3><div class="feedrow"><span>Pair-specific live candles</span><span>PLANNED</span></div><div class="feedrow"><span>OTC market data</span><span>PLANNED</span></div><div class="feedrow"><span>More timeframes</span><span>PLANNED</span></div></section>
+  </div>
+  <div class="footer">TRADER X · MARKET DATA TERMINAL · DEMO MODE</div>
+ </main>
+</div>
 <script>
 const el=id=>document.getElementById(id);
-const chart=LightweightCharts.createChart(el("chart"),{layout:{background:{color:"#0d1528"},textColor:"#9eb0d0"},grid:{vertLines:{color:"#17243a"},horzLines:{color:"#17243a"}},rightPriceScale:{borderColor:"#263653"},timeScale:{borderColor:"#263653",timeVisible:true,secondsVisible:false}});
-const series=chart.addCandlestickSeries({upColor:"#16c784",downColor:"#ea5967",borderUpColor:"#16c784",borderDownColor:"#ea5967",wickUpColor:"#16c784",wickDownColor:"#ea5967"});
-new ResizeObserver(entries=>chart.applyOptions({width:entries[0].contentRect.width})).observe(el("chart"));
+const chart=LightweightCharts.createChart(el("chart"),{layout:{background:{color:"#0d1528"},textColor:"#8298ba",fontFamily:"Inter,system-ui,sans-serif"},grid:{vertLines:{color:"#17243a"},horzLines:{color:"#17243a"}},rightPriceScale:{borderColor:"#263653"},timeScale:{borderColor:"#263653",timeVisible:true,secondsVisible:false},crosshair:{mode:LightweightCharts.CrosshairMode.Normal}});
+const series=chart.addCandlestickSeries({upColor:"#16c784",downColor:"#f05c78",borderUpColor:"#16c784",borderDownColor:"#f05c78",wickUpColor:"#16c784",wickDownColor:"#f05c78"});
+if("ResizeObserver"in window)new ResizeObserver(entries=>chart.applyOptions({width:entries[0].contentRect.width})).observe(el("chart"));
 const protocol=location.protocol==="https:"?"wss":"ws";
-const socket=new WebSocket(protocol+"://"+location.host);
-socket.onopen=()=>el("status").textContent="Connected";
-socket.onclose=()=>el("status").textContent="Disconnected";
-socket.onerror=()=>el("status").textContent="Connection error";
-socket.onmessage=event=>{
-  const msg=JSON.parse(event.data);
-  if(msg.type==="history"){series.setData(msg.candles);chart.timeScale().fitContent();return;}
-  if(msg.type==="tick"){
-    series.update(msg.candle);
-    el("price").textContent=msg.price.toFixed(5);
-    el("open").textContent=msg.candle.open.toFixed(5);
-    el("high").textContent=msg.candle.high.toFixed(5);
-    el("low").textContent=msg.candle.low.toFixed(5);
-    el("close").textContent=msg.candle.close.toFixed(5);
-  }
-};
+let socket;
+function setStatus(label,connected){el("status").textContent=label;el("connectionStat").textContent=connected?"CONNECTED":"OFFLINE";el("feedStatus").textContent=connected?"Connected":"Disconnected";el("dot").style.background=connected?"#16c784":"#f05c78";}
+try{socket=new WebSocket(protocol+"://"+location.host);socket.onopen=()=>setStatus("DEMO CONNECTED",true);socket.onclose=()=>setStatus("DISCONNECTED",false);socket.onerror=()=>setStatus("CONNECTION ERROR",false);socket.onmessage=event=>{const msg=JSON.parse(event.data);if(msg.type==="history"){series.setData(msg.candles);chart.timeScale().fitContent();return;}if(msg.type==="tick"){series.update(msg.candle);el("price").textContent=Number(msg.price).toFixed(5);el("open").textContent=Number(msg.candle.open).toFixed(5);el("high").textContent=Number(msg.candle.high).toFixed(5);el("low").textContent=Number(msg.candle.low).toFixed(5);el("close").textContent=Number(msg.candle.close).toFixed(5);}};}catch(e){setStatus("CONNECTION ERROR",false);}
+function chooseTab(otc){el("normalTab").classList.toggle("active",!otc);el("otcTab").classList.toggle("active",otc);el("normalList").classList.toggle("hidden",otc);el("otcList").classList.toggle("hidden",!otc);filterPairs();}
+el("normalTab").onclick=()=>chooseTab(false);el("otcTab").onclick=()=>chooseTab(true);
+el("search").addEventListener("input",filterPairs);
+function filterPairs(){const active=el("otcList").classList.contains("hidden")?el("normalList"):el("otcList");const q=el("search").value.toLowerCase();active.querySelectorAll(".pair").forEach(p=>p.style.display=p.textContent.toLowerCase().includes(q)?"flex":"none");}
 </script>
 </body>
 </html>
