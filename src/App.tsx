@@ -65,7 +65,7 @@ export default function App() {
   const [tick, setTick] = useState<Tick | null>(null);
   const [feedState, setFeedState] = useState("CONNECTING");
   const [feedMode, setFeedMode] = useState("simulated");
-  const [quotes, setQuotes] = useState<Record<string, { price: number; change: number }>>({});
+  const [quotes, setQuotes] = useState<Record<string, { price: number; change: number; base: number }>>({});
   const [sheetOpen, setSheetOpen] = useState(false);
   const [priceFlash, setPriceFlash] = useState<"up" | "down" | "">("");
   const lastPrice = useRef<number | null>(null);
