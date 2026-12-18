@@ -1,85 +1,103 @@
-require("dotenv").config();
-const express = require("express");
-const http = require("http");
-const path = require("path");
-const { WebSocketServer } = require("ws");
+import "dotenv/config";
+import express from "express";
+import http from "node:http";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { WebSocketServer, WebSocket } from "ws";
 
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 const server = http.createServer(app);
-const wss = new WebSocketServer({ server });
+const wss = new WebSocketServer({ noServer: true });
 const PORT = Number(process.env.PORT || 3000);
-const DATA_MODE = (process.env.DATA_MODE || "demo").toLowerCase();
+const MODE = (process.env.DATA_MODE || "simulated").toLowerCase();
+const FEED_URL = (process.env.FEED_URL || "").replace(/\/$/,"");
+const FEED_KEY = process.env.FEED_KEY || "";
+const intervals = { "5s": 5, "15s": 15, "30s": 30, "1m": 60, "5m": 300 };
+const basePrices = { "EUR/USD":1.0842,"GBP/USD":1.2714,"USD/JPY":149.82,"AUD/USD":0.6582,"USD/CAD":1.3621,"AUD/JPY":98.62,"EUR/JPY":162.48,"EUR/USD (OTC)":1.0848,"GBP/USD (OTC)":1.2722,"USD/JPY (OTC)":149.91,"USD/BDT (OTC)":109.65 };
+const state = new Map();
 
-app.use(express.static(path.join(__dirname, "public")));
-app.get("/api/status", (_req, res) => {
-  res.json({
-    app: "TRADER X",
-    status: "online",
-    mode: DATA_MODE,
-    feed: DATA_MODE === "demo" ? "simulated-preview" : "not-configured"
-  });
-});
-
-function makeDemoCandle() {
-  const now = Math.floor(Date.now() / 1000);
-  const time = now - (now % 60);
-  const base = 1.0800 + Math.sin(now / 19) * 0.0015;
-  const open = base + (Math.random() - 0.5) * 0.0005;
-  const close = open + (Math.random() - 0.5) * 0.0007;
-  return {
-    time,
-    open,
-    high: Math.max(open, close) + Math.random() * 0.0002,
-    low: Math.min(open, close) - Math.random() * 0.0002,
-    close
-  };
-}
-
-let candle = makeDemoCandle();
-let lastMinute = candle.time;
-const history = [];
-for (let i = 79; i >= 0; i--) {
-  const t = candle.time - i * 60;
-  const p = 1.08 + Math.sin(t / 350) * 0.001 + (Math.random() - 0.5) * 0.0004;
-  history.push({ time: t, open: p, high: p + 0.0003, low: p - 0.0003, close: p + (Math.random() - 0.5) * 0.0004 });
-}
-candle = history[history.length - 1];
-
-wss.on("connection", (socket) => {
-  socket.send(JSON.stringify({ type: "history", candles: history }));
-});
-
-setInterval(() => {
-  if (DATA_MODE !== "demo") return;
-  const now = Math.floor(Date.now() / 1000);
-  const minute = now - (now % 60);
-  if (minute !== lastMinute) {
-    candle = { time: minute, open: candle.close, high: candle.close, low: candle.close, close: candle.close };
-    lastMinute = minute;
-    history.push(candle);
-    if (history.length > 500) history.shift();
+function getState(pair) {
+  if (!state.has(pair)) {
+    const price = basePrices[pair] ?? 1.05;
+    const now = Math.floor(Date.now()/1000);
+    state.set(pair, { price, candles: Array.from({length:160},(_,i)=> {
+      const time = now - (159-i)*60, open = price + (Math.random()-.5)*price*.001;
+      const close = open + (Math.random()-.5)*price*.00035;
+      return {time,open,high:Math.max(open,close)+price*.00008,low:Math.min(open,close)-price*.00008,close};
+    }) });
   }
-  const move = (Math.random() - 0.5) * 0.00012;
-  const price = Math.max(0.5, candle.close + move);
-  candle = {
-    ...candle,
-    high: Math.max(candle.high, price),
-    low: Math.min(candle.low, price),
-    close: price
-  };
-  const message = JSON.stringify({
-    type: "tick",
-    mode: "demo",
-    price,
-    time: now,
-    candle
-  });
-  for (const client of wss.clients) {
-    if (client.readyState === 1) client.send(message);
-  }
-}, 1000);
+  return state.get(pair);
+}
+function authHeaders() { return FEED_KEY ? { Authorization: `Bearer ${FEED_KEY}`, "X-API-Key": FEED_KEY } : {}; }
 
-server.listen(PORT, "0.0.0.0", () => {
-  console.log(`TRADER X server running on http://0.0.0.0:${PORT}`);
-  console.log(`Data mode: ${DATA_MODE} (demo mode is simulated, not Quotex data)`);
+app.get("/api/status", (_req,res) => res.json({
+  app:"TRADER X", status:"online",
+  mode: MODE === "api" && FEED_URL ? "api" : "simulated",
+  feed: MODE === "api" && FEED_URL ? "provider-proxy-configured" : "simulated",
+  credentialsInBrowser:false
+}));
+
+app.get("/api/history", async (req,res) => {
+  const pair = String(req.query.pair || "EUR/USD");
+  const interval = String(req.query.interval || "1m");
+  if (!(interval in intervals)) return res.status(400).json({error:"Unsupported interval"});
+  if (MODE === "api" && FEED_URL) {
+    try {
+      const upstream = await fetch(`${FEED_URL}/history?pair=${encodeURIComponent(pair)}&interval=${interval}`, { headers: authHeaders(), signal: AbortSignal.timeout(12000) });
+      if (!upstream.ok) return res.status(502).json({error:"Market provider history request failed"});
+      const payload = await upstream.json();
+      const candles = Array.isArray(payload) ? payload : payload.candles;
+      if (!Array.isArray(candles)) return res.status(502).json({error:"Provider history must return { candles: [...] }"});
+      return res.json({candles:candles.slice(-500)});
+    } catch { return res.status(502).json({error:"Market provider is unavailable"}); }
+  }
+  const step = intervals[interval], s = getState(pair);
+  const now = Math.floor(Date.now()/step)*step;
+  const candles = s.candles.slice(-160).map((c,i)=> {
+    const time = now - (s.candles.length-1-i)*step;
+    return {...c,time};
+  });
+  return res.json({candles});
 });
+
+server.on("upgrade", (request,socket,head) => {
+  if (new URL(request.url,"http://localhost").pathname !== "/ws") return socket.destroy();
+  wss.handleUpgrade(request,socket,head,ws => wss.emit("connection",ws,request));
+});
+wss.on("connection", (client,request) => {
+  const pair = new URL(request.url,"http://localhost").searchParams.get("pair") || "EUR/USD";
+  if (MODE === "api" && FEED_URL) {
+    const upstreamBase = FEED_URL.replace(/^https:/,"wss:").replace(/^http:/,"ws:");
+    const upstream = new WebSocket(upstreamBase + "/stream", { headers: authHeaders() });
+    upstream.on("open",()=>upstream.send(JSON.stringify({action:"subscribe",pair})));
+    upstream.on("message",data=>{ if(client.readyState===WebSocket.OPEN) client.send(data.toString()); });
+    upstream.on("error",()=>{ if(client.readyState===WebSocket.OPEN) client.send(JSON.stringify({type:"error",message:"Provider stream unavailable"})); });
+    client.on("close",()=>upstream.close());
+    return;
+  }
+  const s = getState(pair);
+  const sendTick = () => {
+    if (client.readyState !== WebSocket.OPEN) return;
+    const now = Math.floor(Date.now()/1000), move = (Math.random()-.498)*s.price*.000045;
+    s.price = Math.max(.00001,s.price+move);
+    const time = Math.floor(now/60)*60, current = s.candles[s.candles.length-1];
+    let candle;
+    if (current.time === time) {
+      candle = {...current,high:Math.max(current.high,s.price),low:Math.min(current.low,s.price),close:s.price};
+      s.candles[s.candles.length-1] = candle;
+    } else {
+      candle = {time,open:current.close,high:Math.max(current.close,s.price),low:Math.min(current.close,s.price),close:s.price};
+      s.candles.push(candle); if(s.candles.length>500)s.candles.shift();
+    }
+    client.send(JSON.stringify({type:"tick",pair,price:s.price,time,mode:"simulated",candle}));
+  };
+  sendTick();
+  const timer = setInterval(sendTick,1000);
+  client.on("close",()=>clearInterval(timer));
+});
+
+const dist = path.join(__dirname,"dist");
+app.use(express.static(dist));
+app.get("*",(_req,res)=>res.sendFile(path.join(dist,"index.html")));
+server.listen(PORT,"0.0.0.0",()=>console.log(`TRADER X on http://0.0.0.0:${PORT} | mode=${MODE} | feed=${FEED_URL ? "configured" : "simulated"}`));
